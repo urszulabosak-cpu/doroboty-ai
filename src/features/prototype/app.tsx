@@ -16,6 +16,7 @@ import {
 } from "./workspace";
 import { EmployerJobs, EmployerJobEditor, CompanyEditor } from "./employer";
 import { SettingsPage, PrivacyPage } from "./settings";
+import { EmployerCandidatesPage } from "./employer-candidates";
 import { CasePage } from "./case";
 function AppRoutes() {
   return (
@@ -121,7 +122,7 @@ function AppRoutes() {
           path="app/kandydaci"
           element={
             <RequireRole role="employer">
-              <ApplicationsPage employer />
+              <EmployerCandidatesPage />
             </RequireRole>
           }
         />

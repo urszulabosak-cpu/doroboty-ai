@@ -14,7 +14,7 @@ Storage uses one versioned localStorage key. Import validates schema/version, un
 
 src/features/prototype owns model/storage/state and page compositions. src/features/jobs retains reusable presentation/filter/description logic; src/components/ui owns Base UI controls. Keep changes small.
 
-LocalStorage is origin-specific. Reload preserves state; another browser/device/port starts separately. No cross-tab live synchronization is provided; close other tabs before editing/importing. Hash links reference records in the receiving browser, not transferred records.
+LocalStorage is origin-specific. Reload preserves state; another browser/device/port starts separately. Tabs do not merge changes. One tab at a time holds the browser lock for writes. The current stored value is also checked before replacement. A stale tab keeps its changes in memory for export and requires a reload before it can save. Local writes fall back to memory when locking is unavailable. Hash links reference records in the receiving browser, not transferred records.
 
 ## Evidence and distribution
 
@@ -22,4 +22,4 @@ The baseline historical CSV and JSON are separate from interactive state. Future
 
 ## Checks
 
-npm run check and ./scripts/verify run formatting, design-system reference integrity/example checks, lint, types, unit tests, build and Playwright against the static preview. Playwright checks external requests, complete workflows, error/recovery behavior, keyboard controls and mobile layout. No test starts system services. npm run dev only starts Vite.
+npm run check and ./scripts/verify run formatting, design-system reference integrity/example checks, lint, types, unit tests, build and Playwright against the static preview. Playwright checks external requests, complete workflows, error/recovery behavior, keyboard controls and mobile layout. No test starts system services. npm run dev only starts Vite. React failures display a retry view and report fixed diagnostic codes to the browser console. Storage failures and conflicts report fixed codes without scenario contents.
