@@ -28,7 +28,13 @@ for (const [name, filename] of [
   }) => {
     const external: string[] = [];
     page.on("request", (request) => {
-      if (!request.url().startsWith("http://127.0.0.1:3106")) external.push(request.url());
+      const url = new URL(request.url());
+      if (
+        (url.protocol === "http:" || url.protocol === "https:") &&
+        url.origin !== "http://127.0.0.1:3106"
+      ) {
+        external.push(url.href);
+      }
     });
     await choose(page, name);
     await page.goto("/#/app/profil");
@@ -994,4 +1000,84 @@ test("candidate snapshot supports custom CV and long content at desktop and mobi
   await expect(page.getByRole("tabpanel", { name: "Odpowiedź", exact: true })).toContainText(
     record.answer,
   );
+});
+
+test("stale tab preserves the saved scenario and can export its own edits", async ({
+  page,
+  context,
+}) => {
+  await choose(page, "Anna Kowalska");
+  await page.goto("/#/app/profil");
+  const other = await context.newPage();
+  await other.goto("/#/app/profil");
+  const name = (tab: Page) => tab.getByLabel("Imię i nazwisko");
+  const save = (tab: Page) => tab.getByRole("button", { name: "Zapisz profil", exact: true });
+  const persisted = () => page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
+  await name(page).fill("Zapisana Anna");
+  await save(page).click();
+  await expect.poll(persisted).toContain("Zapisana Anna");
+
+  await name(other).fill("Wersja z drugiej karty");
+  await save(other).click();
+  await expect(
+    other.getByRole("status").filter({ hasText: "Zapis jest otwarty w innej karcie" }),
+  ).toBeVisible();
+  expect(await persisted()).toContain("Zapisana Anna");
+  expect(await persisted()).not.toContain("Wersja z drugiej karty");
+
+  await other.getByRole("link", { name: "Ustawienia danych" }).click();
+  const exported = other.waitForEvent("download");
+  await other.getByRole("button", { name: "Eksportuj dane" }).click();
+  expect(await readFile((await (await exported).path())!, "utf8")).toContain(
+    "Wersja z drugiej karty",
+  );
+
+  await other.getByRole("button", { name: "Resetuj scenariusz", exact: true }).click();
+  await other.getByRole("button", { name: "Resetuj", exact: true }).click();
+  expect(await persisted()).toContain("Zapisana Anna");
+  await page.close();
+  await other.reload();
+  await other.goto("/#/app/profil");
+  await expect(name(other)).toHaveValue("Zapisana Anna");
+  await name(other).fill("Zapis po zamknięciu pierwszej karty");
+  await save(other).click();
+  await other.reload();
+  await expect(name(other)).toHaveValue("Zapis po zamknięciu pierwszej karty");
+});
+
+test("render recovery shows a fixed code and retries without logging the fault message", async ({
+  page,
+}) => {
+  const consoleErrors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") consoleErrors.push(message.text());
+  });
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.addInitScript(() => {
+    const remove = DOMTokenList.prototype.remove;
+    DOMTokenList.prototype.remove = function (...tokens) {
+      if (
+        this === document.documentElement.classList &&
+        tokens.includes("dark") &&
+        !sessionStorage.getItem("tested-render-fault")
+      ) {
+        sessionStorage.setItem("tested-render-fault", "1");
+        throw new Error("SYNTHETIC_ERROR_TEXT");
+      }
+      return remove.apply(this, tokens);
+    };
+  });
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Nie udało się otworzyć prototypu" }),
+  ).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("DR-RENDER");
+  expect(consoleErrors).toContain("[DoRoboty.ai] DR-RENDER");
+  expect(consoleErrors.join("\n")).not.toContain("SYNTHETIC_ERROR_TEXT");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.getByRole("button", { name: "Wczytaj ponownie" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Nie udało się otworzyć prototypu" })).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole("main")).toBeVisible();
 });

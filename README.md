@@ -28,6 +28,19 @@ Open http://127.0.0.1:3001. No environment file, account, database or additional
 
 Select Anna or Marek as a candidate, Karolina or Tomasz as an employer, or the instructor. Publish a job, apply, switch person and record the employer decision. Changes survive reload in this browser; settings provide export, import and reset. AI and scores simulate prepared scenarios. Use example CVs only.
 
+## Optional PostHog browser analytics
+
+Open the intended PostHog project's settings and copy its public project token (`phc_…`). Use the ingestion host from that project's JavaScript setup.
+
+| Build variable               | Value                                                                  |
+| ---------------------------- | ---------------------------------------------------------------------- |
+| `VITE_POSTHOG_PROJECT_TOKEN` | Public project token                                                   |
+| `VITE_POSTHOG_HOST`          | `https://eu.i.posthog.com` for EU or `https://us.i.posthog.com` for US |
+
+For Netlify builds from Git, set both variables for the production context under **Project configuration → Environment variables**, then deploy the updated source. For a manually uploaded build, set them in the ignored local file `.env.production.local` before running `npm run build` and publish the resulting `dist/`. Vite reads the values at build time. Keep personal API keys out of these variables.
+
+Open the published app, visit another screen, then open **Activity** in the selected PostHog project. Look for `$pageview` and expand its `route` property. For example, the candidates list reports `/app/kandydaci` even if an offer is selected. Detail routes report placeholders like `/app/kandydaci/:id`. Editing a filter on the same path does not add a pageview. On the public jobs list, click **Build** and look in **Activity → Live** for one `$autocapture` event with `category: build` and `route: /oferty`. On each page load the app reads the public project Autocapture switch. When the project allows clicks, an early category selection made during SDK startup is sent once with its original time. An unavailable or disabled switch suppresses clicks. Pageviews continue independently. Only the four category buttons can send click events. The SDK discards DOM text, URL parameters and referrers before transport. Anonymous identifiers are held in memory. Forms, CVs, search values and recordings are excluded. Local development and builds without both settings leave analytics off.
+
 ## Build and verify
 
 ```sh

@@ -1,4 +1,5 @@
-import { HashRouter, Routes, Route, Navigate } from "react-router";
+import { HashRouter, Route, Navigate } from "react-router";
+import { TrackedRoutes } from "../analytics/tracked-routes";
 import { PrototypeProvider } from "./store";
 import { Shell, NotFound } from "./shell";
 import HomePage from "./home";
@@ -16,10 +17,11 @@ import {
 } from "./workspace";
 import { EmployerJobs, EmployerJobEditor, CompanyEditor } from "./employer";
 import { SettingsPage, PrivacyPage } from "./settings";
+import { EmployerCandidatesPage } from "./employer-candidates";
 import { CasePage } from "./case";
 function AppRoutes() {
   return (
-    <Routes>
+    <TrackedRoutes>
       <Route element={<Shell />}>
         <Route index element={<HomePage />} />
         <Route path="oferty" element={<JobsPage />} />
@@ -121,7 +123,7 @@ function AppRoutes() {
           path="app/kandydaci"
           element={
             <RequireRole role="employer">
-              <ApplicationsPage employer />
+              <EmployerCandidatesPage />
             </RequireRole>
           }
         />
@@ -144,7 +146,7 @@ function AppRoutes() {
         <Route path="app/settings" element={<SettingsPage />} />
         <Route path="*" element={<NotFound />} />
       </Route>
-    </Routes>
+    </TrackedRoutes>
   );
 }
 export function App() {
