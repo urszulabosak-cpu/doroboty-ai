@@ -4,6 +4,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { usePrototype } from "./store";
 import { serializeState, MAX_IMPORT_BYTES } from "./storage";
 import { PageTitle } from "./shell";
+import { analyticsEnabled } from "../analytics/browser";
 
 export function downloadText(name: string, text: string, type = "application/json") {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -128,6 +129,13 @@ export function PrivacyPage() {
           ich do bazy, dostawcy AI ani systemu analitycznego. Plik eksportu zawiera cały lokalny
           scenariusz, w tym notatki.
         </p>
+        {analyticsEnabled && (
+          <p>
+            Liczymy odsłony ekranów i kliknięcia kategorii na publicznej liście ofert za pomocą
+            PostHog. Wysyłamy nazwę ekranu, wybraną kategorię przy kliknięciu i tymczasowy losowy
+            identyfikator. Treść formularzy, wyszukiwania i CV pozostaje w przeglądarce.
+          </p>
+        )}
         <p>
           Możesz usunąć zmiany przyciskiem „Resetuj scenariusz” w ustawieniach lub wyczyścić dane
           witryny w przeglądarce. Hosting może prowadzić własne logi dostępu.
