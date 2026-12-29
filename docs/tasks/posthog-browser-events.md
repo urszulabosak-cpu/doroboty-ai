@@ -30,4 +30,16 @@ The Playwright test builds with a fixture project token and inspects the actual 
 - Public project token, anonymous in-memory visitor/session IDs, event UUID, timestamp, SDK identifier, host, clean current URL and the person-profile and geolocation settings.
 - Editing and submitting a search, saving a candidate profile, downloading a CV and using candidate search added no clicks. Changing a category did not duplicate the listing pageview. The test attaches the decoded Build event to the Playwright report.
 
-The GitHub proposal is based on the remote main branch. The current Netlify release includes an additional employer workflow commit (`9af36d6`). Reconcile that revision with main before merging into an automatically deployed production branch.
+The first GitHub proposal omitted the employer workflow already deployed from `9af36d6`. The production release uses that revision as its base and preserves its candidate comparison and shared task builder.
+
+## Production release criteria
+
+- Base the deploy on the live employer workflow revision `9af36d6`. Verify the candidate comparison and shared task journey before publishing.
+- Read the public project's Autocapture switch. Send only approved category clicks when the switch permits them. Preserve an early click exactly once even if the SDK or switch is still loading. Keep pageviews available when the switch is off or unavailable.
+- Set the production build variables on the linked Netlify site, deploy the verified static assets, and compare the public URL against those assets. Check the live candidate panel and analytics integration.
+
+## Release verification
+
+- The full repository gate passed on Node 24, including 27 unit tests and 41 browser journeys. Additional tests cover a click during SDK startup, a disabled project switch, and an unavailable switch.
+- Netlify stores both Vite settings in the production context. All 36 application files in the staged deploy matched the verified package. On the canonical site, the HTML loads the verified entry and the 35 asset digests match.
+- Production deploy `6b337f39adeb2dd9771e1659` serves the verified package at `doroboty-ai-ula.netlify.app`. A browser opened the AI Product Manager comparison as the employer and followed the recommendation into the task builder.

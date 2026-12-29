@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -8,7 +8,7 @@ import { build } from "vite";
 const origin = "https://jobs.example.test";
 const ingest = "https://eu.i.posthog.com";
 const token = "phc_PublicTestFixture";
-type WireEvent = { event: string; properties: Record<string, unknown> };
+type WireEvent = { event: string; timestamp: string; properties: Record<string, unknown> };
 let buildDir: string;
 
 test.beforeAll(async () => {
@@ -26,10 +26,11 @@ test.afterAll(async () => {
   if (buildDir) await rm(buildDir, { recursive: true, force: true });
 });
 
-test("only public category clicks leave the browser, with fixed labels and clean URLs", async ({
-  page,
-}) => {
-  test.setTimeout(60_000);
+async function interceptAnalytics(
+  page: Page,
+  projectResponse: { optOut?: boolean; status?: number },
+  sdkGate?: Promise<void>,
+) {
   const events: WireEvent[] = [];
   const otherRequests: string[] = [];
   // The SDK ignores automated visitors. Simulate a regular visitor on this intercepted origin.
@@ -42,7 +43,17 @@ test("only public category clicks leave the browser, with fixed labels and clean
   await page.route("**/*", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
+    if (url.href === `https://eu-assets.i.posthog.com/array/${token}/config`) {
+      expect(request.method()).toBe("GET");
+      expect(request.headers().referer).toBeUndefined();
+      return route.fulfill({
+        status: projectResponse.status ?? 200,
+        json: { autocapture_opt_out: projectResponse.optOut },
+        headers: { "Access-Control-Allow-Origin": origin },
+      });
+    }
     if (url.origin === origin) {
+      if (url.pathname.includes("module.no-external")) await sdkGate;
       return route.fulfill({
         path: path.join(buildDir, url.pathname === "/" ? "index.html" : url.pathname),
       });
@@ -66,20 +77,43 @@ test("only public category clicks leave the browser, with fixed labels and clean
   });
   const clicks = () => events.filter((event) => event.event === "$autocapture");
   const pageviews = () => events.filter((event) => event.event === "$pageview");
+  return { events, clicks, pageviews, otherRequests };
+}
+
+test("only public category clicks leave the browser, including a click before SDK startup", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  let releaseSDK!: () => void;
+  const sdkGate = new Promise<void>((resolve) => {
+    releaseSDK = resolve;
+  });
+  const { events, clicks, pageviews, otherRequests } = await interceptAnalytics(
+    page,
+    { optOut: false },
+    sdkGate,
+  );
   const go = (hash: string) =>
     page.evaluate((next) => {
       location.hash = next;
     }, hash);
-  await page.goto(origin + "/?campaign=PRIVATEQUERY#/oferty");
-  await expect.poll(() => pageviews().length, { timeout: 12_000 }).toBe(1);
+  await page.goto(origin + "/?campaign=PRIVATEQUERY#/oferty", { waitUntil: "domcontentloaded" });
   await page.getByLabel("Szukaj ofert").fill("PRIVATESEARCH");
   await page.getByRole("button", { name: "Szukaj", exact: true }).click();
   await page
     .getByRole("button", { name: /^Build/ })
     .getByText("Build", { exact: true })
     .click();
+  await expect(page.getByRole("button", { name: /^Build/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  releaseSDK();
   await expect.poll(() => clicks().length, { timeout: 12_000 }).toBe(1);
-  expect(pageviews()).toHaveLength(1);
+  await expect.poll(() => pageviews().length, { timeout: 12_000 }).toBe(1);
+  expect(Date.parse(pageviews()[0].timestamp)).toBeLessThanOrEqual(
+    Date.parse(clicks()[0].timestamp),
+  );
   await go("/auth/sign-in?next=/app/profil");
   await page.getByRole("button", { name: "Wejdź jako Anna Kowalska" }).click();
   await page.getByLabel("Imię i nazwisko").fill("PRIVATEPERSON");
@@ -136,3 +170,31 @@ test("only public category clicks leave the browser, with fixed labels and clean
     contentType: "application/json",
   });
 });
+
+for (const [label, projectResponse] of [
+  ["project opt-out", { optOut: true }],
+  ["unavailable project settings", { status: 503 }],
+] as const) {
+  test(`category clicks stop and pageviews continue with ${label}`, async ({ page }) => {
+    let releaseSDK!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releaseSDK = resolve;
+    });
+    const { clicks, pageviews, otherRequests } = await interceptAnalytics(
+      page,
+      projectResponse,
+      gate,
+    );
+    await page.goto(origin + "/#/oferty", { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: /^Build/ }).click();
+    releaseSDK();
+    await expect.poll(() => pageviews().length, { timeout: 12_000 }).toBe(1);
+    await page.getByRole("button", { name: /^Apply/ }).click();
+    await page.evaluate(() => {
+      location.hash = "/metodologia";
+    });
+    await expect.poll(() => pageviews().length, { timeout: 12_000 }).toBe(2);
+    expect(clicks()).toHaveLength(0);
+    expect(otherRequests).toEqual([]);
+  });
+}

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowUpRight, Users, MapPin, BriefcaseBusiness, Bookmark } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { listingCategories } from "../jobs/listing-categories";
+import { captureEarlyCategoryClick } from "../analytics/browser";
 import { Search, ArrowRight, Monitor, X } from "lucide-react";
 import { BackLink } from "@/components/back-link";
 import { ResponsivePanel } from "@/components/responsive-panel";
@@ -219,7 +220,10 @@ export function JobsPage() {
                 data-ph-capture-attribute-category={key || "all"}
                 className={cn("pp-category-tab", (filters.category ?? "") === key && "pp-selected")}
                 aria-pressed={(filters.category ?? "") === key}
-                onClick={() => change("category", key)}
+                onClick={() => {
+                  captureEarlyCategoryClick(key);
+                  change("category", key);
+                }}
               >
                 <span>
                   <b>{label}</b>
