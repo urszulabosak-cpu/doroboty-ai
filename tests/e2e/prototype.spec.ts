@@ -28,7 +28,13 @@ for (const [name, filename] of [
   }) => {
     const external: string[] = [];
     page.on("request", (request) => {
-      if (!request.url().startsWith("http://127.0.0.1:3106")) external.push(request.url());
+      const url = new URL(request.url());
+      if (
+        (url.protocol === "http:" || url.protocol === "https:") &&
+        url.origin !== "http://127.0.0.1:3106"
+      ) {
+        external.push(url.href);
+      }
     });
     await choose(page, name);
     await page.goto("/#/app/profil");

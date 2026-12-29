@@ -1,4 +1,5 @@
-import { HashRouter, Routes, Route, Navigate } from "react-router";
+import { HashRouter, Route, Navigate } from "react-router";
+import { TrackedRoutes } from "../analytics/tracked-routes";
 import { PrototypeProvider } from "./store";
 import { Shell, NotFound } from "./shell";
 import HomePage from "./home";
@@ -19,7 +20,7 @@ import { SettingsPage, PrivacyPage } from "./settings";
 import { CasePage } from "./case";
 function AppRoutes() {
   return (
-    <Routes>
+    <TrackedRoutes>
       <Route element={<Shell />}>
         <Route index element={<HomePage />} />
         <Route path="oferty" element={<JobsPage />} />
@@ -144,7 +145,7 @@ function AppRoutes() {
         <Route path="app/settings" element={<SettingsPage />} />
         <Route path="*" element={<NotFound />} />
       </Route>
-    </Routes>
+    </TrackedRoutes>
   );
 }
 export function App() {
